@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dale! - Cliente</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .categorias-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 16px; scrollbar-width: none; }
+        .categorias-scroll::-webkit-scrollbar { display: none; }
+        .categoria-pill { background: var(--light); border: 1px solid var(--border); padding: 8px 16px; border-radius: var(--radius-pill); font-size: 0.85rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .categoria-pill.active { background: var(--primary); color: #FFF; border-color: var(--primary); }
+        .search-bar { margin-bottom: 20px; }
+        .cart-item { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.9rem; }
+        .cart-total { display: flex; justify-content: space-between; font-weight: 800; font-size: 1.2rem; margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+        .checkout-options { margin-top: 20px; }
+        .checkout-options label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 0.9rem; }
+        
+        .perfil-header { text-align: center; margin-bottom: 24px; position:relative;}
+        .btn-edit-profile { position:absolute; right:0; top:0; background:var(--light); border:none; padding:8px; border-radius:50%; font-size:1.2rem; cursor:pointer;}
+        .avatar-lg { font-size: 4rem; background: var(--light); width: 100px; height: 100px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .bolsillo-card { background: linear-gradient(135deg, #34C759, #30B0C7); color: #FFF; padding: 20px; border-radius: var(--radius-lg); margin-bottom: 24px; text-align: center; }
+        .bolsillo-card h3 { font-size: 1.2rem; margin-bottom: 4px; }
+        .bolsillo-card .saldo { font-size: 2.5rem; font-weight: 800; }
+        
+        .historial-item { background: var(--white); border: 1px solid var(--border); padding: 16px; border-radius: var(--radius-md); margin-bottom: 12px; }
+        .historial-header { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; color: var(--text-muted); }
+        .historial-body { font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header class="topbar">
+        <div class="brand">
+            <img src="logo.svg" alt="Dale! Logo"> Dale!
+        </div>
+        <div class="topbar-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="Cambiar Tema">🌙</button>
+            <button class="icon-btn" onclick="mostrarDrawer('drawer-cart')" title="Carrito" id="btn-cart">🛒</button>
+        </div>
+    </header>
+
+    <main class="content" id="tab-inicio">
+        <div class="search-bar">
+            <input type="text" id="searchInput" placeholder="¿Qué vas a pedir hoy, pana? 🍔💊" onkeyup="filtrarAsociados()">
+        </div>
+
+        <div class="promo-banner">
+            <h2>¡Combo Chamo Activo!</h2>
+            <p>2x1 en Arepas La Reina por tiempo limitado.</p>
+            <button class="btn">Pedir Ya</button>
+            <div class="promo-bg-icon">🫓</div>
+        </div>
+
+        <h3 class="section-title">Categorías</h3>
+        <div class="categorias-scroll">
+            <div class="categoria-pill active" onclick="filtrarCategoria('todos')">Todos</div>
+            <div class="categoria-pill" onclick="filtrarCategoria('restaurante')">Restaurantes 🍔</div>
+            <div class="categoria-pill" onclick="filtrarCategoria('farmacia')">Farmacias 💊</div>
+            <div class="categoria-pill" onclick="filtrarCategoria('postres')">Postres 🍰</div>
+        </div>
+
+        <h3 class="section-title">Cerca de ti</h3>
+        <div class="card-list" id="lista-asociados"></div>
+    </main>
+
+    <main class="content" id="tab-menu" style="display: none;">
+        <button class="btn secondary" style="margin-bottom: 20px;" onclick="volverAInicio()">← Volver</button>
+        <div id="asociado-header" style="margin-bottom: 20px;"></div>
+        <div class="grid-productos" id="lista-productos"></div>
+    </main>
+
+    <main class="content" id="tab-perfil" style="display: none;">
+        <div class="perfil-header">
+            <button class="btn-edit-profile" onclick="showModal('modal-perfil')">✏️</button>
+            <div class="avatar-lg" id="perfil-avatar">👤</div>
+            <h2 id="perfil-nombre">Cargando...</h2>
+            <p id="perfil-telefono" class="text-muted"></p>
+            <p id="perfil-direccion" class="text-muted" style="font-size:0.85rem; margin-top:4px;"></p>
+        </div>
+
+        <div class="bolsillo-card">
+            <h3>Bolsillo Ñapa 💰</h3>
+            <div class="saldo" id="bolsillo-saldo">$0.00</div>
+            <p style="font-size: 0.85rem; margin-top: 8px;">Tu vuelto guardado y seguro.</p>
+        </div>
+
+        <h3 class="section-title">Mi Pedido Activo / Historial</h3>
+        <div id="lista-historial"></div>
+    </main>
+
+    <nav class="bottom-nav">
+        <a href="#" class="nav-item active" onclick="cambiarTab('inicio')">
+            <div class="nav-icon">🏠</div>
+            <span>Inicio</span>
+        </a>
+        <a href="#" class="nav-item" onclick="cambiarTab('perfil')">
+            <div class="nav-icon">👤</div>
+            <span>Perfil</span>
+        </a>
+    </nav>
+
+    <button class="fab-ia" onclick="toggleChatIA('chat-soporte-cliente')">💬</button>
+
+    <!-- Drawer de Checkout -->
+    <div class="drawer-overlay" id="overlay-cart" onclick="cerrarDrawer('drawer-cart')"></div>
+    <div class="drawer-bottom" id="drawer-cart">
+        <h3 class="section-title">Tu Pedido</h3>
+        <div id="cart-items"></div>
+        <div id="checkout-section" style="display: none;">
+            <div class="checkout-options">
+                <label>Método de Pago:</label>
+                <select id="metodo-pago" onchange="toggleOpcionesPago()">
+                    <option value="pago_movil">Pago Móvil BCV</option>
+                    <option value="efectivo">Dólares en Efectivo</option>
+                    <option value="bolsillo" id="opt-bolsillo">Bolsillo Ñapa</option>
+                </select>
+            </div>
+            <div class="checkout-options" id="seccion-vuelto" style="display: none;">
+                <label>¿Con cuánto vas a pagar? ($)</label>
+                <input type="number" id="input-billete" placeholder="Ej: 20" onkeyup="calcularCheckout()">
+                <small class="text-muted">Si no tienen cambio, el comercio te notificará.</small>
+            </div>
+            <div class="cart-total">
+                <span>Total a Pagar (USD):</span>
+                <span id="cart-total-usd">$0.00</span>
+            </div>
+            <button class="btn" style="margin-top: 24px;" onclick="confirmarPedido()">¡Pedir con Dale!</button>
+        </div>
+    </div>
+
+    <!-- Modal Editar Perfil -->
+    <div class="modal-overlay" id="modal-perfil">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>Editar Perfil</span>
+                <button class="modal-close" onclick="hideModal('modal-perfil')">✖</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="edit-nombre" placeholder="Tu Nombre">
+                <input type="text" id="edit-telefono" placeholder="Tu Teléfono">
+                <input type="text" id="edit-direccion" placeholder="Dirección por defecto">
+                <input type="text" id="edit-avatar" placeholder="Emoji de Avatar (Ej: 🤠)">
+                <button class="btn" style="margin-top:16px;" onclick="guardarPerfil()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Negociación de Vuelto -->
+    <div class="modal-overlay" id="modal-vuelto">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>⚠️ Problema con tu Vuelto</span>
+            </div>
+            <div class="modal-body">
+                <p>El local nos informa que <b>no tienen cambio físico</b> para tu billete en este momento.</p>
+                <p>¿Aceptas que el vuelto sobrante se guarde en tu <b>Bolsillo Ñapa</b> para futuras compras?</p>
+                <div class="modal-footer" style="flex-direction:column; gap:8px;">
+                    <button class="btn success" onclick="responderVuelto(true)">Sí, acepto al Bolsillo</button>
+                    <button class="btn secondary" style="color:var(--primary)" onclick="responderVuelto(false)">No, cancelar pedido</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chat-ia-drawer" id="chat-soporte-cliente"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+    let carrito = [];
+    let asociadoActivoId = null;
+    let categoriaFiltro = 'todos';
+    let clienteID = USUARIOS.cliente.id;
+    let pedidoConProblemaVuelto = null;
+
+    window.addEventListener('load', () => {
+        initChatIA('chat-soporte-cliente');
+        renderAsociados();
+        actualizarPerfil();
+        checkNotificaciones(clienteID);
+    });
+
+    // Escuchar cambios de estado globales
+    window.addEventListener('dale_state_updated', () => {
+        actualizarPerfil();
+        if(document.getElementById('tab-perfil').style.display !== 'none') {
+            renderHistorial();
+        }
+        checkNotificaciones(clienteID);
+        checkNegociacionVuelto();
+    });
+
+    function checkNegociacionVuelto() {
+        const state = getState();
+        const p = state.pedidos.find(x => x.clienteId === clienteID && x.estado === 'esperando_vuelto');
+        if(p) {
+            pedidoConProblemaVuelto = p.id;
+            showModal('modal-vuelto');
+        } else {
+            hideModal('modal-vuelto');
+        }
+    }
+
+    function responderVuelto(acepta) {
+        if(pedidoConProblemaVuelto) {
+            responderDecisionVuelto(pedidoConProblemaVuelto, acepta);
+            pedidoConProblemaVuelto = null;
+            hideModal('modal-vuelto');
+        }
+    }
+
+    // Tabs & Theme
+    function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+    function cambiarTab(tabId) {
+        document.getElementById('tab-inicio').style.display = tabId === 'inicio' ? 'block' : 'none';
+        document.getElementById('tab-menu').style.display = 'none';
+        document.getElementById('tab-perfil').style.display = tabId === 'perfil' ? 'block' : 'none';
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+        if(tabId === 'perfil') renderHistorial();
+    }
+    function volverAInicio() {
+        cambiarTab('inicio');
+        document.querySelectorAll('.nav-item')[0].classList.add('active');
+        document.querySelectorAll('.nav-item')[1].classList.remove('active');
+    }
+
+    // Perfil
+    function actualizarPerfil() {
+        const state = getState();
+        const perfil = getPerfil('clientes', clienteID);
+        document.getElementById('perfil-nombre').innerText = perfil.nombre;
+        document.getElementById('perfil-telefono').innerText = perfil.telefono;
+        document.getElementById('perfil-direccion').innerText = perfil.direccion || "Sin dirección registrada";
+        document.getElementById('perfil-avatar').innerText = perfil.avatar || "👤";
+        document.getElementById('bolsillo-saldo').innerText = `$${formatearDinero(state.bolsillo)}`;
+
+        // Llenar inputs del modal
+        document.getElementById('edit-nombre').value = perfil.nombre;
+        document.getElementById('edit-telefono').value = perfil.telefono;
+        document.getElementById('edit-direccion').value = perfil.direccion || "";
+        document.getElementById('edit-avatar').value = perfil.avatar || "";
+    }
+
+    function guardarPerfil() {
+        setPerfil('clientes', clienteID, {
+            nombre: document.getElementById('edit-nombre').value,
+            telefono: document.getElementById('edit-telefono').value,
+            direccion: document.getElementById('edit-direccion').value,
+            avatar: document.getElementById('edit-avatar').value
+        });
+        hideModal('modal-perfil');
+        mostrarToast("Perfil actualizado mi pana.");
+    }
+
+    // Asociados & Carrito
+    function filtrarCategoria(cat) {
+        categoriaFiltro = cat;
+        document.querySelectorAll('.categoria-pill').forEach(el => el.classList.remove('active'));
+        event.target.classList.add('active');
+        renderAsociados();
+    }
+    function filtrarAsociados() { renderAsociados(document.getElementById('searchInput').value.toLowerCase()); }
+    function renderAsociados(search = '') {
+        const contenedor = document.getElementById('lista-asociados');
+        contenedor.innerHTML = '';
+        ASOCIADOS.forEach(aso => {
+            if (categoriaFiltro !== 'todos' && aso.tipo !== categoriaFiltro) return;
+            if (search && !aso.nombre.toLowerCase().includes(search) && !aso.descripcion.toLowerCase().includes(search)) return;
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.onclick = () => abrirMenuAsociado(aso.id);
+            card.innerHTML = `
+                <div class="card-icon">${aso.logo}</div>
+                <div class="card-info">
+                    <div class="card-title">${aso.nombre}</div>
+                    <div class="card-desc">${aso.descripcion}</div>
+                    <div class="card-meta"><span>⭐ ${aso.rating}</span><span>Delivery: $${CONFIG_INICIAL.comisionDelivery}</span></div>
+                </div>`;
+            contenedor.appendChild(card);
+        });
+    }
+
+    function abrirMenuAsociado(id) {
+        asociadoActivoId = id; carrito = []; actualizarBotonCarrito();
+        const aso = ASOCIADOS.find(a => a.id === id);
+        document.getElementById('asociado-header').innerHTML = `<h2>${aso.nombre}</h2><p class="text-muted">${aso.descripcion}</p>`;
+        const contProds = document.getElementById('lista-productos');
+        contProds.innerHTML = '';
+        aso.productos.forEach(prod => {
+            const div = document.createElement('div');
+            div.className = 'producto-card';
+            div.innerHTML = `
+                <div class="producto-foto">${prod.fotos[0]}</div>
+                <div class="producto-info">
+                    <div class="producto-titulo">${prod.nombre}</div>
+                    <div class="producto-desc">${prod.descripcion}</div>
+                    <div class="producto-precio">$${formatearDinero(prod.precio)}</div>
+                    <button class="btn" style="padding: 8px;" onclick="agregarAlCarrito('${prod.id}')">+ Agregar</button>
+                </div>`;
+            contProds.appendChild(div);
+        });
+        document.getElementById('tab-inicio').style.display = 'none';
+        document.getElementById('tab-menu').style.display = 'block';
+    }
+
+    function agregarAlCarrito(prodId) {
+        const aso = ASOCIADOS.find(a => a.id === asociadoActivoId);
+        const prod = aso.productos.find(p => p.id === prodId);
+        carrito.push(prod);
+        actualizarBotonCarrito();
+        mostrarToast(`Agregaste: ${prod.nombre}`);
+    }
+
+    function actualizarBotonCarrito() { document.getElementById('btn-cart').innerText = `🛒 (${carrito.length})`; }
+    function mostrarDrawer(id) { document.getElementById('overlay-cart').classList.add('active'); document.getElementById(id).classList.add('active'); renderCarrito(); }
+    function cerrarDrawer(id) { document.getElementById('overlay-cart').classList.remove('active'); document.getElementById(id).classList.remove('active'); }
+
+    function renderCarrito() {
+        const list = document.getElementById('cart-items');
+        const checkoutSec = document.getElementById('checkout-section');
+        if (carrito.length === 0) {
+            list.innerHTML = '<p class="text-muted">No hay nada en el carrito.</p>';
+            checkoutSec.style.display = 'none'; return;
+        }
+        checkoutSec.style.display = 'block'; list.innerHTML = '';
+        let subtotal = 0;
+        carrito.forEach((p, idx) => {
+            subtotal += p.precio;
+            list.innerHTML += `<div class="cart-item"><span>${p.nombre}</span><span>$${formatearDinero(p.precio)} <span style="color:red;cursor:pointer;margin-left:8px;" onclick="quitarItem(${idx})">✖</span></span></div>`;
+        });
+        const totalUsd = subtotal + CONFIG_INICIAL.comisionDelivery;
+        document.getElementById('cart-total-usd').innerText = `$${formatearDinero(totalUsd)}`;
+        
+        const state = getState();
+        const optBolsillo = document.getElementById('opt-bolsillo');
+        if (state.bolsillo >= totalUsd) {
+            optBolsillo.disabled = false; optBolsillo.text = `Bolsillo Ñapa ($${formatearDinero(state.bolsillo)} disp)`;
+        } else {
+            optBolsillo.disabled = true; optBolsillo.text = `Bolsillo Ñapa (Saldo insuficiente)`;
+        }
+    }
+    function quitarItem(idx) { carrito.splice(idx, 1); actualizarBotonCarrito(); renderCarrito(); }
+    function toggleOpcionesPago() { document.getElementById('seccion-vuelto').style.display = (document.getElementById('metodo-pago').value === 'efectivo') ? 'block' : 'none'; }
+
+    function confirmarPedido() {
+        if (carrito.length === 0) return;
+        const total = carrito.reduce((sum, p) => sum + p.precio, 0) + CONFIG_INICIAL.comisionDelivery;
+        const metodo = document.getElementById('metodo-pago').value;
+        let vuelto = 0;
+
+        if (metodo === 'efectivo') {
+            const billete = parseFloat(document.getElementById('input-billete').value);
+            if (isNaN(billete) || billete < total) return alert('El billete debe ser mayor o igual al total.');
+            vuelto = billete - total;
+        } else if (metodo === 'bolsillo') {
+            const state = getState();
+            state.bolsillo -= total; saveState(state);
+        }
+
+        crearPedido(clienteID, asociadoActivoId, carrito, total, vuelto, 0, metodo);
+        carrito = []; actualizarBotonCarrito(); cerrarDrawer('drawer-cart');
+        mostrarToast("¡Pedido enviado con éxito!");
+        cambiarTab('perfil');
+    }
+
+    // Historial y Tracking
+    function renderHistorial() {
+        const state = getState();
+        const contenedor = document.getElementById('lista-historial');
+        contenedor.innerHTML = '';
+        
+        const activos = state.pedidos.filter(p => p.clienteId === clienteID);
+        const pasados = state.historialCliente;
+
+        if (activos.length === 0 && pasados.length === 0) {
+            contenedor.innerHTML = '<p class="text-muted">Aún no has hecho pedidos.</p>'; return;
+        }
+
+        // Render Active Orders with Timeline
+        activos.forEach(p => {
+            const aso = ASOCIADOS.find(a => a.id === p.asociadoId);
+            
+            // Map state to timeline index
+            const statesOrder = ['pendiente_asociado', 'preparando', 'buscando_domiciliario', 'en_camino', 'en_destino'];
+            let currIdx = statesOrder.indexOf(p.estado);
+            if(p.estado === 'esperando_vuelto') currIdx = 0; // Se quedó en el primero esperando
+
+            let destWarn = '';
+            if(p.estado === 'en_destino') {
+                destWarn = `<div style="background:var(--primary);color:#FFF;padding:12px;border-radius:8px;margin-bottom:16px;text-align:center;font-weight:700;animation:pulse 2s infinite;">¡EL REPARTIDOR LLEGÓ, SAL A RECIBIRLO! 🏃💨</div>`;
+            }
+
+            contenedor.innerHTML += `
+                <div class="historial-item" style="border-color: var(--primary);">
+                    ${destWarn}
+                    <div class="historial-header">
+                        <span>En curso: ${aso.nombre}</span>
+                        <span style="font-weight:700;">$${formatearDinero(p.totalUSD)}</span>
+                    </div>
+                    
+                    <div class="tracking-timeline">
+                        <div class="track-step ${currIdx >= 0 ? 'done' : ''}">
+                            <div class="track-icon">✓</div>
+                            <div class="track-content"><h4>Enviado</h4><p>El local recibió la orden.</p></div>
+                        </div>
+                        <div class="track-step ${currIdx >= 1 ? 'done' : ''}">
+                            <div class="track-icon">👨‍🍳</div>
+                            <div class="track-content"><h4>Preparando</h4><p>Cocinando tus productos.</p></div>
+                        </div>
+                        <div class="track-step ${currIdx >= 3 ? 'done' : ''}">
+                            <div class="track-icon">🛵</div>
+                            <div class="track-content"><h4>En Camino</h4><p>El Dale! Chamo va volando.</p></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        // Past Orders
+        pasados.forEach(p => {
+            const aso = ASOCIADOS.find(a => a.id === p.asociadoId);
+            const isCancelado = p.estado === 'cancelado';
+            contenedor.innerHTML += `
+                <div class="historial-item" style="opacity:0.7;">
+                    <div class="historial-header">
+                        <span>${new Date(p.timestamp).toLocaleDateString()}</span>
+                        <span class="tag ${isCancelado ? 'alerta' : 'entregado'}">${isCancelado ? 'CANCELADO' : 'ENTREGADO'}</span>
+                    </div>
+                    <div class="historial-body">${aso.nombre} - $${formatearDinero(p.totalUSD)}</div>
+                </div>
+            `;
+        });
+    }
+</script>
+</body>
+</html>

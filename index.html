@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dale! - Delivery Premium para Venezuela (Simulador)</title>
+  <meta name="description" content="Prototipo Interactivo de Alta Fidelidad para Dale!, la aplicación de delivery premium adaptada a la logística y economía de Venezuela.">
+  
+  <!-- Estilos del Proyecto -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Cabecera Principal y Toggle de Roles -->
+  <header>
+    <div class="brand">
+      <img src="logo.svg" alt="Dale! Logo" class="brand-logo">
+      <div>
+        <span class="brand-text">Dale!</span>
+        <div class="brand-subtitle">Delivery Premium - Lara</div>
+      </div>
+    </div>
+    
+    <div class="header-controls">
+      <!-- Selector de Ecosistema / Roles del Prototipo -->
+      <div class="role-switcher-tabs" style="margin-bottom: 0;">
+        <button class="role-tab active" data-role="client">
+          <span>🛒</span> Vista Cliente
+        </button>
+        <button class="role-tab" data-role="merchant">
+          <span>🍳</span> Vista Asociado
+        </button>
+        <button class="role-tab" data-role="driver">
+          <span>🛵</span> Vista Domiciliario
+        </button>
+      </div>
+
+      <!-- Botón Tema Oscuro -->
+      <button class="btn-theme-toggle" id="theme-toggle" title="Cambiar Tema Visual">🌙</button>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal del Prototipo de Alta Fidelidad -->
+  <main class="workspace-container">
+    
+    <!-- LADO IZQUIERDO: Teléfono Celular Simulado -->
+    <section class="phone-simulator-wrapper">
+      
+      <!-- Contenedor para Notificaciones Toast Flotantes -->
+      <div id="toast-container" style="position: absolute; pointer-events: none; z-index: 10000; width: 385px;"></div>
+
+      <div class="smartphone-frame" id="smartphone-frame">
+        
+        <!-- Isla Dinámica (Notch de iPhone 15) -->
+        <div class="dynamic-island" id="dynamic-island">
+          <span class="camera"></span>
+          <span id="island-time">12:00</span>
+          <span class="camera"></span>
+        </div>
+        
+        <!-- Pantalla del Celular -->
+        <div class="phone-screen" id="phone-screen">
+          
+          <!-- Barra de Estado Falsa (Batería, Señal, Wifi) -->
+          <div class="phone-status-bar">
+            <span style="font-size: 0.7rem; font-weight: 700; margin-left: 5px;">Movilnet 5G</span>
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <span>📶</span>
+              <span>📶</span>
+              <span>🔋 98%</span>
+            </div>
+          </div>
+          
+          <!-- Buscador Dinámico (Solo visible para el cliente) -->
+          <div class="search-container" id="phone-search-wrapper" style="padding: 0 1.2rem; margin-bottom: 0.5rem;">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" class="search-input" placeholder="Buscar restaurantes, farmacias o platos...">
+          </div>
+
+          <!-- Contenido Cambiante del Teléfono (Renderizado por app.js) -->
+          <div class="phone-content-area" id="phone-content-area">
+            <!-- Cargando dinámicamente... -->
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- LADO DERECHO: Consola de Control & Dashboard Admin -->
+    <section class="admin-dashboard">
+      
+      <!-- Cabecera de la Consola -->
+      <div class="admin-header">
+        <div class="admin-title">
+          <h2>🎛️ Dale! Control Tower</h2>
+          <p>Consola de Operaciones en Tiempo Real • Lara, Venezuela</p>
+        </div>
+        <div style="background: rgba(255, 90, 31, 0.1); border: 1px solid #FF5A1F; color: #FF5A1F; font-size: 0.65rem; font-weight: 800; padding: 0.3rem 0.6rem; border-radius: 20px; text-transform: uppercase;">
+          MVP Fase 0 (Simulado)
+        </div>
+      </div>
+
+      <!-- Cuerpo de la Consola -->
+      <div class="admin-body">
+        
+        <!-- Grid de Métricas Financieras y Operativas -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-title">Ventas Totales (USD)</div>
+            <div class="metric-value" id="metric-sales-usd">$10.00</div>
+            <div class="metric-subvalue">Comisiones Aseguradas</div>
+          </div>
+          <div class="metric-card" style="border-color: rgba(46, 213, 115, 0.3);">
+            <div class="metric-title">Ventas en Bolívares</div>
+            <div class="metric-value" id="metric-sales-bs" style="color: #2ED573;">365.00 Bs</div>
+            <div class="metric-subvalue" style="color: #2ED573;">Cambio Oficial BCV</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-title">Pedidos Activos</div>
+            <div class="metric-value" id="metric-active-orders" style="color: #FF5A1F;">0</div>
+            <div class="metric-subvalue">En cocina / despacho</div>
+          </div>
+        </div>
+
+        <!-- Seccion de Configuración y Controladores Reactivos -->
+        <div class="controls-section">
+          <div class="control-group">
+            <label for="bcv-rate-input">💵 Tasa Oficial BCV (Bs/USD)</label>
+            <input type="number" id="bcv-rate-input" class="input-premium" step="0.05" min="10" max="150" value="36.50">
+            <span style="font-size: 0.6rem; color: var(--text-muted);">
+              ⚠️ Al cambiar la tasa, todos los precios del teléfono se recalculan automáticamente en Bolívares.
+            </span>
+          </div>
+
+          <div class="control-group">
+            <label>🤖 Ayuda de Simulación Rápida</label>
+            <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+              <button class="btn-control" style="font-size: 0.7rem; padding: 0.4rem;" onclick="state.currentUser.bolsillo += 5; log('Admin: Agregados $5 de saldo de regalo en el Bolsillo del cliente.'); renderAll(); showToast('Recibiste $5 de saldo de regalo', 'success');">
+                🎁 Cargar $5 al Bolsillo Cliente
+              </button>
+              <button class="btn-control" style="font-size: 0.7rem; padding: 0.4rem;" onclick="domiciliarios[0].wallet = 0; log('Admin: Reiniciado saldo del Domiciliario.'); renderAll();">
+                🔄 Reiniciar Monedero Motorizado
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Terminal de Logs / Eventos Automáticos del Sistema -->
+        <div class="logs-section">
+          <div class="logs-title">
+            <span>⚙️ Terminal de Eventos en Segundo Plano (Automatizaciones)</span>
+            <span style="color: #FF5A1F; font-size: 0.7rem;">● LIVE</span>
+          </div>
+          <div class="logs-feed" id="logs-feed">
+            <!-- Logs en vivo... -->
+          </div>
+        </div>
+
+        <!-- Lista de Pedidos en Vivo en la plataforma -->
+        <div class="live-orders-section">
+          <div class="live-orders-title">
+            <span>📋 Monitoreo Global de Pedidos</span>
+            <span style="font-size: 0.7rem; color: var(--text-muted);">Historial Reciente</span>
+          </div>
+          <div class="orders-list" id="admin-orders-list">
+            <!-- Pedidos del sistema... -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Carga de Scripts del Ecosistema Dale! -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

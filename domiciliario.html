@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dale! - Repartidor</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .map-bg { background: url('https://snazzy-maps-cdn.json.app/assets/74-become-a-dinosaur.png?v=20170626082939') center/cover; height: 250px; width: 100%; position: relative; border-radius: var(--radius-lg); margin-bottom: 20px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 20px rgba(0,0,0,0.2); }
+        .map-bg::after { content: ''; position: absolute; top:0; left:0; right:0; bottom:0; background: rgba(0,0,0,0.3); border-radius: var(--radius-lg); }
+        .gps-marker { position: relative; z-index: 10; background: var(--primary); color: white; padding: 8px 16px; border-radius: var(--radius-pill); font-weight: 700; box-shadow: 0 4px 12px rgba(255,59,48,0.5); animation: bounce 2s infinite; }
+        .oferta-card { background: var(--white); border: 2px solid var(--primary); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow-lg); }
+        .oferta-header { font-size: 1.2rem; font-weight: 800; display:flex; justify-content: space-between; margin-bottom: 12px;}
+        .ganancia { color: var(--success); font-size: 1.4rem; }
+        .ruta-info { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; font-weight: 600; font-size: 0.9rem;}
+        .punto { display: flex; align-items: center; gap: 8px; }
+        .billetera-card { background: linear-gradient(135deg, #1C1C1E, #2C2C2E); color: #FFF; padding: 24px; border-radius: var(--radius-lg); text-align: center; margin-bottom: 20px; }
+        .billetera-card h3 { color: var(--text-muted); font-size: 1rem; margin-bottom: 8px; }
+        .billetera-saldo { font-size: 3rem; font-weight: 800; color: var(--success); }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        
+        .profile-bar { display:flex; justify-content:space-between; align-items:center; background:var(--white); padding:16px; border-radius:var(--radius-md); margin-bottom:16px; border:1px solid var(--border);}
+        .profile-bar-info { display:flex; align-items:center; gap:12px; font-weight:700;}
+        .btn-edit-profile { background:var(--light); border:none; padding:8px; border-radius:50%; font-size:1.2rem; cursor:pointer;}
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header class="topbar">
+        <div class="brand">
+            <img src="logo.svg" alt="Dale! Logo"> Dale! Chamo
+        </div>
+        <div class="topbar-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="Cambiar Tema">🌙</button>
+            <select id="select-domiciliario" class="icon-btn" style="width: auto; border:none; background:var(--light); padding:0 8px; outline:none;" onchange="cambiarDomiciliario()"></select>
+        </div>
+    </header>
+
+    <main class="content" id="tab-mapa">
+        <div class="profile-bar">
+            <div class="profile-bar-info">
+                <span id="perfil-avatar" style="font-size:1.5rem;">🛵</span>
+                <div>
+                    <div id="perfil-nombre">Cargando...</div>
+                    <div style="font-size:0.75rem; color:var(--text-muted);" id="perfil-vehiculo">Moto</div>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-online" onchange="toggleOnline()">
+                    <span class="slider"></span>
+                </label>
+                <button class="btn-edit-profile" onclick="showModal('modal-perfil')">⚙️</button>
+            </div>
+        </div>
+
+        <div class="map-bg">
+            <div class="gps-marker" id="gps-status">📍 Buscando viajes...</div>
+        </div>
+
+        <h3 class="section-title" id="titulo-ofertas">Ofertas de Viaje</h3>
+        <div id="lista-ofertas"></div>
+    </main>
+
+    <main class="content" id="tab-billetera" style="display:none;">
+        <div class="billetera-card">
+            <h3>Ganancias de Hoy</h3>
+            <div class="billetera-saldo" id="ganancia-hoy">$0.00</div>
+            <p style="font-size: 0.85rem; margin-top: 12px; color:var(--text-muted)">
+                Pagado automáticamente vía Pago Móvil BCV a tu cuenta registrada.
+            </p>
+        </div>
+        <button class="btn secondary" onclick="cambiarTab('mapa')">Ir al Mapa</button>
+    </main>
+
+    <nav class="bottom-nav">
+        <a href="#" class="nav-item active" onclick="cambiarTab('mapa')"><div class="nav-icon">🛵</div><span>Viajes</span></a>
+        <a href="#" class="nav-item" onclick="cambiarTab('billetera')"><div class="nav-icon">💸</div><span>Billetera</span></a>
+    </nav>
+
+    <button class="fab-ia" onclick="toggleChatIA('chat-soporte-domiciliario')">💬</button>
+    <div class="chat-ia-drawer" id="chat-soporte-domiciliario"></div>
+
+    <!-- Modal Editar Perfil -->
+    <div class="modal-overlay" id="modal-perfil">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>Editar Chamo</span>
+                <button class="modal-close" onclick="hideModal('modal-perfil')">✖</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="edit-nombre" placeholder="Nombre (Ej: El Chamo Luis)">
+                <input type="text" id="edit-vehiculo" placeholder="Vehículo (Ej: Moto Bera SBR)">
+                <input type="text" id="edit-avatar" placeholder="Emoji Avatar (Ej: 🛵)">
+                <button class="btn" style="margin-top:16px;" onclick="guardarPerfil()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+    let miIdDomiciliario = null;
+
+    window.addEventListener('load', () => {
+        initChatIA('chat-soporte-domiciliario');
+        const sel = document.getElementById('select-domiciliario');
+        DOMICILIARIOS.forEach(d => { sel.innerHTML += `<option value="${d.id}">${d.avatar} ${d.nombre}</option>`; });
+        miIdDomiciliario = sel.value;
+        actualizarPantalla();
+    });
+
+    window.addEventListener('dale_state_updated', () => {
+        actualizarPantalla();
+        checkNotificaciones(miIdDomiciliario);
+    });
+
+    function cambiarDomiciliario() {
+        miIdDomiciliario = document.getElementById('select-domiciliario').value;
+        actualizarPantalla();
+    }
+
+    function toggleOnline() {
+        const checked = document.getElementById('toggle-online').checked;
+        setDomiciliarioOnline(miIdDomiciliario, checked);
+        actualizarPantalla();
+    }
+
+    function cambiarTab(tab) {
+        document.getElementById('tab-mapa').style.display = tab === 'mapa' ? 'block' : 'none';
+        document.getElementById('tab-billetera').style.display = tab === 'billetera' ? 'block' : 'none';
+        document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+    }
+
+    function actualizarPantalla() {
+        const state = getState();
+        const perfil = getPerfil('domiciliarios', miIdDomiciliario);
+        const online = isDomiciliarioOnline(miIdDomiciliario);
+
+        document.getElementById('perfil-nombre').innerText = perfil.nombre;
+        document.getElementById('perfil-vehiculo').innerText = perfil.vehiculo;
+        document.getElementById('perfil-avatar').innerText = perfil.avatar;
+        document.getElementById('toggle-online').checked = online;
+
+        document.getElementById('edit-nombre').value = perfil.nombre;
+        document.getElementById('edit-vehiculo').value = perfil.vehiculo;
+        document.getElementById('edit-avatar').value = perfil.avatar;
+        
+        document.getElementById('ganancia-hoy').innerText = `$${formatearDinero(state.finanzasDomiciliarios[miIdDomiciliario] || 0)}`;
+
+        const contenedor = document.getElementById('lista-ofertas');
+        const gps = document.getElementById('gps-status');
+        const tit = document.getElementById('titulo-ofertas');
+
+        if (!online) {
+            gps.innerText = "😴 Desconectado. Actívate pana.";
+            gps.style.background = "var(--text-muted)";
+            tit.innerText = "Desconectado";
+            contenedor.innerHTML = '<p class="text-muted" style="text-align:center; padding: 20px;">Estás desconectado. Enciende el switch arriba para recibir ofertas.</p>';
+            return;
+        }
+
+        const miViajeActivo = state.pedidos.find(p => p.domiciliarioId === miIdDomiciliario && ['en_camino', 'en_destino'].includes(p.estado));
+        const ofertas = state.pedidos.filter(p => p.estado === 'buscando_domiciliario');
+
+        if (miViajeActivo) {
+            tit.innerText = "Viaje Activo";
+            const aso = ASOCIADOS.find(a => a.id === miViajeActivo.asociadoId);
+            const isDestino = miViajeActivo.estado === 'en_destino';
+            
+            gps.innerText = isDestino ? "📍 Esperando al cliente afuera..." : "📍 En camino al destino...";
+            gps.style.background = isDestino ? "var(--secondary)" : "var(--primary)";
+
+            contenedor.innerHTML = `
+                <div class="oferta-card" style="border-color: ${isDestino ? 'var(--secondary)' : 'var(--success)'};">
+                    <div class="oferta-header">
+                        <span>VIAJE ACTIVO</span>
+                    </div>
+                    <div class="ruta-info">
+                        <div class="punto">🟢 <span>Recogido en: <b>${aso.nombre}</b></span></div>
+                        <div class="punto">🔴 <span>Llevar a: <b>Cliente (Centro)</b></span></div>
+                        ${miViajeActivo.metodoPago === 'efectivo' ? `<div class="punto" style="color:var(--primary)">⚠️ Llevar vuelto exacto de: $${formatearDinero(miViajeActivo.vueltoRequeridoUSD)}</div>` : ''}
+                    </div>
+                    ${!isDestino 
+                        ? `<button class="btn secondary" style="border:2px solid var(--primary); color:var(--primary); margin-bottom:12px;" onclick="llegueAlSitio('${miViajeActivo.id}')">Llegué al Sitio (Notificar)</button>`
+                        : `<div style="text-align:center; margin-bottom:12px; font-weight:700; color:var(--text-muted);">El cliente ya fue notificado.</div>`
+                    }
+                    <button class="btn success" ${!isDestino ? 'disabled style="opacity:0.5"' : ''} onclick="completarEntrega('${miViajeActivo.id}')">Marcar Entregado</button>
+                </div>
+            `;
+            return;
+        }
+
+        gps.innerText = "📍 Buscando viajes...";
+        gps.style.background = "var(--primary)";
+        tit.innerText = "Ofertas de Viaje";
+
+        if (ofertas.length === 0) {
+            contenedor.innerHTML = '<p class="text-muted" style="text-align:center; padding: 20px;">Tranquilo mi pana, esperando que caiga una carrerita...</p>';
+            return;
+        }
+
+        contenedor.innerHTML = '';
+        ofertas.forEach(p => {
+            const aso = ASOCIADOS.find(a => a.id === p.asociadoId);
+            contenedor.innerHTML += `
+                <div class="oferta-card">
+                    <div class="oferta-header">
+                        <span>Nueva Oferta</span>
+                        <span class="ganancia">+$${formatearDinero(p.comisionDeliveryUSD + p.propinaUSD)}</span>
+                    </div>
+                    <div class="ruta-info">
+                        <div class="punto">🏪 <span>${aso.nombre}</span></div>
+                        <div class="punto">📍 <span>Destino: 3.5 km</span></div>
+                        ${p.metodoPago === 'efectivo' ? `<div class="punto" style="color:var(--primary)">⚠️ Asegura tener billetes para vuelto.</div>` : ''}
+                    </div>
+                    <button class="btn" onclick="aceptarViaje('${p.id}')">Aceptar Viaje</button>
+                </div>
+            `;
+        });
+    }
+
+    function guardarPerfil() {
+        setPerfil('domiciliarios', miIdDomiciliario, {
+            nombre: document.getElementById('edit-nombre').value,
+            vehiculo: document.getElementById('edit-vehiculo').value,
+            avatar: document.getElementById('edit-avatar').value
+        });
+        hideModal('modal-perfil');
+        mostrarToast("Perfil de conductor actualizado.");
+    }
+
+    function aceptarViaje(id) {
+        const perfil = getPerfil('domiciliarios', miIdDomiciliario);
+        actualizarEstadoPedido(id, 'en_camino', { 
+            domiciliarioId: miIdDomiciliario,
+            domiciliarioNombre: perfil.nombre
+        });
+        mostrarToast("¡Viaje aceptado! Arranca pana.");
+    }
+
+    function llegueAlSitio(id) {
+        actualizarEstadoPedido(id, 'en_destino');
+        mostrarToast("Cliente notificado de tu llegada.");
+    }
+
+    function completarEntrega(id) {
+        if(confirm("¿Seguro que ya entregaste el pedido al cliente?")) {
+            actualizarEstadoPedido(id, 'entregado');
+            mostrarToast("¡Excelente! Comisión enviada a tu Pago Móvil.");
+            cambiarTab('billetera');
+        }
+    }
+
+    function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+</script>
+</body>
+</html>

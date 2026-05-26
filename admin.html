@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dale! - Torre de Control</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .app-container { max-width: 1000px; padding: 20px; }
+        
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+        
+        .admin-card {
+            background: var(--dark);
+            color: #FFF;
+            padding: 24px;
+            border-radius: var(--radius-lg);
+            border-left: 6px solid var(--primary);
+        }
+        .admin-card h3 { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
+        .admin-card .valor { font-size: 2.2rem; font-weight: 800; }
+        
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media(max-width: 768px) {
+            .controls-grid { grid-template-columns: 1fr; }
+        }
+        
+        .panel {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+        }
+        .panel h3 { margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px;}
+        
+        .input-group { margin-bottom: 16px; }
+        .input-group label { display: block; font-weight: 700; margin-bottom: 8px; font-size: 0.9rem; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+        th { background: var(--light); font-weight: 700; }
+        
+        .log-box {
+            background: var(--dark);
+            color: #00FF41;
+            font-family: monospace;
+            padding: 16px;
+            border-radius: var(--radius-md);
+            height: 300px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body class="dark-theme"> <!-- El admin siempre está en modo oscuro por default -->
+
+<div class="app-container">
+    <header style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
+        <div class="brand">
+            <img src="logo.svg" alt="Dale! Logo"> Dale! <span style="color:#FFF;">Torre de Control</span>
+        </div>
+        <button class="btn secondary" style="width:auto;" onclick="toggleTheme()">☀️ / 🌙</button>
+    </header>
+
+    <div class="dashboard-grid">
+        <div class="admin-card">
+            <h3>Tasa BCV Activa</h3>
+            <div class="valor" id="metric-bcv">Bs. 0.00</div>
+        </div>
+        <div class="admin-card" style="border-left-color: #34C759;">
+            <h3>Bolsillo Ñapa Global</h3>
+            <div class="valor" id="metric-bolsillo">$0.00</div>
+        </div>
+        <div class="admin-card" style="border-left-color: #5AC8FA;">
+            <h3>Pedidos Activos</h3>
+            <div class="valor" id="metric-pedidos">0</div>
+        </div>
+    </div>
+
+    <div class="controls-grid">
+        <div class="panel">
+            <h3>⚙️ Configuraciones Globales</h3>
+            <div class="input-group">
+                <label>Tasa BCV (Bs. por USD)</label>
+                <input type="number" id="input-bcv" step="0.01">
+            </div>
+            <button class="btn" onclick="guardarBCV()">Actualizar Tasa BCV</button>
+            
+            <hr style="margin:24px 0; border:none; border-top:1px solid var(--border);">
+            
+            <h3>🧪 Herramientas de Prueba</h3>
+            <button class="btn secondary" style="margin-bottom: 12px; border:1px solid red; color:red;" onclick="if(confirm('¿Seguro? Borrará todo el historial.')) resetState()">Resetear Toda la Base de Datos</button>
+        </div>
+
+        <div class="panel">
+            <h3>📜 Logs en Tiempo Real (Fase 2)</h3>
+            <div class="log-box" id="admin-logs"></div>
+        </div>
+    </div>
+
+    <div class="panel" style="margin-top:20px;">
+        <h3>Estado de los Asociados (Ventas Totales)</h3>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Asociado (Perfil Actual)</th>
+                        <th>Ventas Acumuladas (USD)</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-asociados">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+    window.addEventListener('load', () => {
+        actualizarPantalla();
+    });
+
+    window.addEventListener('dale_state_updated', () => {
+        actualizarPantalla();
+    });
+
+    function actualizarPantalla() {
+        const state = getState();
+        
+        // Métricas
+        document.getElementById('metric-bcv').innerText = `Bs. ${state.tasaBCV}`;
+        document.getElementById('input-bcv').value = state.tasaBCV;
+        document.getElementById('metric-bolsillo').innerText = `$${formatearDinero(state.bolsillo)}`;
+        document.getElementById('metric-pedidos').innerText = state.pedidos.length;
+
+        // Logs
+        const logBox = document.getElementById('admin-logs');
+        logBox.innerHTML = state.logsAdmin.map(log => `<div>${log}</div>`).join('');
+
+        // Tabla Asociados (Reflejando nombres editados en el perfil)
+        const tbody = document.getElementById('tabla-asociados');
+        tbody.innerHTML = '';
+        ASOCIADOS.forEach(aso => {
+            const perfil = getPerfil('asociados', aso.id);
+            const ganado = state.finanzasAsociados[aso.id] || 0;
+            tbody.innerHTML += `
+                <tr>
+                    <td>${aso.id}</td>
+                    <td>${aso.logo} ${perfil.nombre}</td>
+                    <td style="font-weight:700; color:var(--success);">$${formatearDinero(ganado)}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function guardarBCV() {
+        const state = getState();
+        const nval = parseFloat(document.getElementById('input-bcv').value);
+        if (!isNaN(nval)) {
+            state.tasaBCV = nval;
+            saveState(state);
+            logAdmin(`Tasa BCV actualizada globalmente a Bs. ${nval}`);
+            alert('Tasa actualizada para todos los usuarios en vivo.');
+        }
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle('dark-theme');
+    }
+</script>
+</body>
+</html>

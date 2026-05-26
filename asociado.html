@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dale! - Panel de Asociado</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .app-container { max-width: 800px; } 
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; position:relative;}
+        .btn-edit-profile { background:var(--light); border:none; padding:8px 12px; border-radius:var(--radius-md); font-size:0.9rem; cursor:pointer; font-weight:700;}
+        .stat-card { background: linear-gradient(135deg, var(--dark), #38383A); color: #FFF; padding: 20px; border-radius: var(--radius-lg); text-align: center; flex: 1; margin-left: 20px;}
+        .stat-card h3 { font-size: 1rem; color: var(--text-muted); margin-bottom: 8px; }
+        .stat-card .monto { font-size: 2.5rem; font-weight: 800; }
+        .selector-asociado { margin-bottom: 24px; padding: 16px; background: var(--light); border-radius: var(--radius-md); border: 1px solid var(--border); }
+        .pedidos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+        .pedido-ticket { background: #FFF; border: 2px solid var(--border); border-radius: var(--radius-md); padding: 16px; position: relative; }
+        .pedido-ticket.nuevo { border-color: var(--primary); animation: pulse 2s infinite; }
+        .pedido-ticket.preparando { border-color: #FF9500; }
+        .ticket-header { display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: 700; border-bottom: 1px dashed var(--border); padding-bottom: 8px; }
+        .ticket-items { font-size: 0.9rem; margin-bottom: 16px; line-height: 1.5; }
+        .ticket-footer { display: flex; flex-direction:column; gap: 8px; }
+        .alert-vuelto { background: #FFCC00; color: #000; padding: 12px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; margin-bottom: 12px; display:flex; align-items:center; gap:8px;}
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(255, 59, 48, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header class="topbar">
+        <div class="brand">
+            <img src="logo.svg" alt="Dale! Logo"> Dale! <span style="color:var(--text-main); font-size:1rem; margin-left:8px;">| Portal de Asociados</span>
+        </div>
+        <div class="topbar-actions">
+            <button class="icon-btn" onclick="toggleTheme()" title="Cambiar Tema">🌙</button>
+        </div>
+    </header>
+
+    <main class="content">
+        <div class="selector-asociado">
+            <label style="font-weight:700; display:block; margin-bottom:8px;">Simular acceso como:</label>
+            <select id="select-asociado" onchange="cambiarAsociadoActivo()"></select>
+        </div>
+
+        <div class="dashboard-header">
+            <div>
+                <h2 id="nombre-asociado">Cargando...</h2>
+                <p class="text-muted" id="desc-asociado" style="margin-bottom:8px;"></p>
+                <button class="btn-edit-profile" onclick="showModal('modal-perfil')">⚙️ Editar Perfil de Local</button>
+            </div>
+            <div class="stat-card">
+                <h3>Ventas de Hoy</h3>
+                <div class="monto" id="ventas-hoy">$0.00</div>
+            </div>
+        </div>
+
+        <h3 class="section-title">Monitor de Pedidos en Vivo <span id="contador-pedidos" class="tag pendiente">0 Activos</span></h3>
+        <div class="pedidos-grid" id="grid-pedidos"></div>
+    </main>
+
+    <!-- Modal Editar Perfil -->
+    <div class="modal-overlay" id="modal-perfil">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>Editar Local</span>
+                <button class="modal-close" onclick="hideModal('modal-perfil')">✖</button>
+            </div>
+            <div class="modal-body">
+                <label>Nombre del Comercio</label>
+                <input type="text" id="edit-nombre">
+                <label>Slogan / Descripción</label>
+                <input type="text" id="edit-desc">
+                <button class="btn" style="margin-top:16px;" onclick="guardarPerfil()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botón Flotante Soporte IA -->
+    <button class="fab-ia" onclick="toggleChatIA('chat-soporte-asociado')">💬</button>
+    <div class="chat-ia-drawer" id="chat-soporte-asociado"></div>
+</div>
+
+<audio id="alerta-sonido" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+    let miIdAsociado = null;
+    let pedidosVistos = new Set();
+
+    window.addEventListener('load', () => {
+        initChatIA('chat-soporte-asociado');
+        const select = document.getElementById('select-asociado');
+        ASOCIADOS.forEach(a => {
+            const opt = document.createElement('option');
+            opt.value = a.id;
+            opt.innerText = `${a.logo} ${a.nombre}`;
+            select.appendChild(opt);
+        });
+        miIdAsociado = select.value;
+        actualizarPantalla();
+    });
+
+    window.addEventListener('dale_state_updated', () => {
+        actualizarPantalla();
+        checkNotificaciones(miIdAsociado);
+    });
+
+    function cambiarAsociadoActivo() {
+        miIdAsociado = document.getElementById('select-asociado').value;
+        pedidosVistos.clear();
+        actualizarPantalla();
+    }
+
+    function actualizarPantalla() {
+        const state = getState();
+        const perfil = getPerfil('asociados', miIdAsociado);
+        
+        document.getElementById('nombre-asociado').innerText = perfil.nombre;
+        document.getElementById('desc-asociado').innerText = perfil.descripcion;
+        document.getElementById('edit-nombre').value = perfil.nombre;
+        document.getElementById('edit-desc').value = perfil.descripcion;
+
+        const ganado = state.finanzasAsociados[miIdAsociado] || 0;
+        document.getElementById('ventas-hoy').innerText = `$${formatearDinero(ganado)}`;
+
+        const misPedidos = state.pedidos.filter(p => p.asociadoId === miIdAsociado && 
+            ['pendiente_asociado', 'esperando_vuelto', 'preparando'].includes(p.estado)
+        );
+
+        document.getElementById('contador-pedidos').innerText = `${misPedidos.length} Activos`;
+        const grid = document.getElementById('grid-pedidos');
+        grid.innerHTML = '';
+
+        if (misPedidos.length === 0) {
+            grid.innerHTML = '<p class="text-muted" style="grid-column: 1/-1; text-align:center; padding: 40px;">No hay pedidos activos. ¡Alimpia la cocina!</p>';
+            return;
+        }
+
+        let sonar = false;
+
+        misPedidos.forEach(p => {
+            if (p.estado === 'pendiente_asociado' && !pedidosVistos.has(p.id)) {
+                sonar = true; pedidosVistos.add(p.id);
+            }
+
+            const isNuevo = p.estado === 'pendiente_asociado';
+            const isEsperando = p.estado === 'esperando_vuelto';
+            const totalComida = p.totalUSD - p.comisionDeliveryUSD;
+            let itemsHtml = p.items.map(i => `<div>1x ${i.nombre}</div>`).join('');
+            
+            let alertaEfectivo = '';
+            let btnAceptar = '';
+
+            if (isNuevo) {
+                if (p.metodoPago === 'efectivo' && p.vueltoRequeridoUSD > 0) {
+                    alertaEfectivo = `
+                        <div class="alert-vuelto">
+                            <span>⚠️</span> 
+                            <div>Pago en Efectivo. El cliente pagará con billete grande y <b>exige $${formatearDinero(p.vueltoRequeridoUSD)} de vuelto</b> físico. ¿Lo tienes?</div>
+                        </div>`;
+                    btnAceptar = `
+                        <button class="btn success" onclick="aceptarPedido('${p.id}')">Sí, tengo el cambio. Cocinar.</button>
+                        <button class="btn secondary" style="color:var(--primary); border:1px solid var(--primary);" onclick="sinCambio('${p.id}')">No tengo cambio.</button>
+                    `;
+                } else {
+                    btnAceptar = `<button class="btn" onclick="aceptarPedido('${p.id}')">Aceptar y Cocinar</button>`;
+                }
+            } else if (isEsperando) {
+                btnAceptar = `<div style="text-align:center; color:var(--text-muted); font-weight:700; padding:8px;">⏳ Esperando que el cliente decida sobre su vuelto...</div>`;
+            } else {
+                btnAceptar = `<button class="btn success" onclick="despacharPedido('${p.id}')">¡Listo para Repartidor!</button>`;
+            }
+
+            const ticket = document.createElement('div');
+            ticket.className = `pedido-ticket ${isNuevo ? 'nuevo' : 'preparando'}`;
+            ticket.innerHTML = `
+                <div class="ticket-header">
+                    <span>${p.id}</span>
+                    <span class="tag ${isNuevo ? 'pendiente' : (isEsperando ? 'alerta' : 'preparando')}">${isNuevo ? 'NUEVO' : (isEsperando ? 'ESPERANDO' : 'COCINANDO')}</span>
+                </div>
+                ${alertaEfectivo}
+                <div class="ticket-items">${itemsHtml}</div>
+                <div style="font-weight:700; margin-bottom:16px;">Ganancia Local: $${formatearDinero(totalComida)}</div>
+                <div class="ticket-footer">${btnAceptar}</div>
+            `;
+            grid.appendChild(ticket);
+        });
+
+        if (sonar) document.getElementById('alerta-sonido').play().catch(()=>{});
+    }
+
+    function guardarPerfil() {
+        setPerfil('asociados', miIdAsociado, {
+            nombre: document.getElementById('edit-nombre').value,
+            descripcion: document.getElementById('edit-desc').value
+        });
+        hideModal('modal-perfil');
+        mostrarToast("Información del comercio actualizada.");
+    }
+
+    function aceptarPedido(id) { actualizarEstadoPedido(id, 'preparando'); }
+    function sinCambio(id) { solicitarDecisionVuelto(id); mostrarToast("Se notificó al cliente para negociar el vuelto."); }
+    function despacharPedido(id) { actualizarEstadoPedido(id, 'buscando_domiciliario'); }
+    function toggleTheme() { document.body.classList.toggle('dark-theme'); }
+</script>
+</body>
+</html>
